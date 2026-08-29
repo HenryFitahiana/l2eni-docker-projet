@@ -1,0 +1,202 @@
+networks:
+  l2eni-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+services:
+  # 1. Serveur DNS (Bind9)
+  dns:
+    image: ubuntu/bind9:latest
+    container_name: l2eni-dns
+    restart: always
+    ports:
+      - "1053:53/tcp"
+      - "1053:53/udp"
+    volumes:
+      - ./dns/named.conf:/etc/bind/named.conf
+      - ./dns/zones:/etc/bind/zones
+    networks:
+      l2eni-net:
+        ipv4_address: 172.20.0.53
+
+  # 2. Annuaire OpenLDAP
+  ldap:
+    image: osixia/openldap:1.5.0
+    container_name: l2eni-ldap
+    restart: always
+    environment:
+      LDAP_ORGANISATION: "L2ENI"
+      LDAP_DOMAIN: "l2eni.mg"
+      LDAP_ADMIN_PASSWORD: "adminpassword"
+      LDAP_TLS: "false"
+    volumes:
+      - ./ldap/bootstrap.ldif:/bootstrap.ldif:ro
+      - ldap_data:/var/lib/ldap
+      - ldap_config:/etc/ldap/slapd.d
+    networks:
+      l2eni-net:
+        ipv4_address: 172.20.0.20
+
+  # Interface web de gestion LDAP (Optionnelle)
+  phpldapadmin:
+    image: osixia/phpldapadmin:0.9.0
+    container_name: l2eni-phpldapadmin
+    restart: always
+    ports:
+      - "8081:80"
+    environment:
+      PHPLDAPADMIN_LDAP_HOSTS: "ldap"
+      PHPLDAPADMIN_HTTPS: "false"
+    depends_on:
+      - ldap
+    networks:
+      - l2eni-net
+
+  # 3. Serveur Mail (Postfix / Dovecot)
+  mailserver:
+    image: mailserver/docker-mailserver:latest
+    container_name: l2eni-mailserver
+    hostname: mail
+    domainname: l2eni.mg
+    restart: always
+    ports:
+      - "25:25"
+      - "143:143"
+      - "587:587"
+      - "993:993"
+    environment:
+      - ENABLE_SPAMASSASSIN=0
+      - ENABLE_CLAMAV=0
+      - ENABLE_FAIL2BAN=0
+      - ONE_DIR=1
+      - LOG_LEVEL=debug
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - mail_data:/var/mail
+      - mail_state:/var/mail-state
+      - ./mailserver/config:/tmp/docker-mailserver
+    networks:
+      l2eni-net:
+        ipv4_address: 172.20.0.25
+
+  # 4. Webmail Roundcube (https://webmail.l2eni.mg)
+  roundcube:
+    image: roundcube/roundcubemail:latest
+    container_name: l2eni-roundcube
+    restart: always
+    environment:
+      ROUNDCUBEMAIL_DEFAULT_HOST: "tls://mailserver"
+      ROUNDCUBEMAIL_DEFAULT_PORT: 143
+      ROUNDCUBEMAIL_SMTP_SERVER:  "tls://mailserver"
+      ROUNDCUBEMAIL_SMTP_PORT: 587
+    depends_on:
+      - mailserver
+    networks:
+      l2eni-net:
+        ipv4_address: 172.20.0.40
+
+  # 5. Application Web Python / Flask (https://appli.l2eni.mg)
+  app:
+    build: ./app
+    container_name: l2eni-app
+    restart: always
+    environment:
+      - LDAP_HOST=ldap
+      - LDAP_PORT=389
+      - LDAP_BASE_DN=dc=l2eni,dc=mg
+      - SMTP_HOST=mailserver
+      - SMTP_PORT=25
+    depends_on:
+      - ldap
+      - mailserver
+    networks:
+      l2eni-net:
+        ipv4_address: 172.20.0.30
+
+  # 6. Reverse Proxy Nginx (Terminaison SSL HTTPS)
+  nginx:
+    image: nginx:alpine
+    container_name: l2eni-nginx
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    depends_on:
+      - app
+      - roundcube
+      - grafana
+    networks:
+      l2eni-net:
+        ipv4_address: 172.20.0.10
+
+  # 7. Supervision - Node Exporter (CPU, Mémoire)
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: l2eni-node-exporter
+    restart: always
+    networks:
+      - l2eni-net
+
+  # 8. Supervision - Blackbox Exporter (Health Check / Up-Down)
+  blackbox-exporter:
+    image: prom/blackbox-exporter:latest
+    container_name: l2eni-blackbox-exporter
+    restart: always
+    networks:
+      - l2eni-net
+
+  # 9. Supervision - Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: l2eni-prometheus
+    restart: always
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    networks:
+      - l2eni-net
+
+  # 10. Supervision - Alertmanager (Alertes Mail)
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: l2eni-alertmanager
+    restart: always
+    volumes:
+      - ./monitoring/alertmanager:/etc/alertmanager
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+    depends_on:
+      - mailserver
+    networks:
+      - l2eni-net
+
+  # 11. Supervision - Grafana (https://monitoring.l2eni.mg)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: l2eni-grafana
+    restart: always
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+    depends_on:
+      - prometheus
+    networks:
+      l2eni-net:
+        ipv4_address: 172.20.0.50
+
+volumes:
+  ldap_data:
+  ldap_config:
+  mail_data:
+  mail_state:

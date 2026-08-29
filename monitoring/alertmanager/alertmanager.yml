@@ -1,0 +1,17 @@
+global:
+  smtp_smarthost: 'mailserver:25'
+  smtp_from: 'alertmanager@l2eni.mg'
+  smtp_require_tls: false
+
+route:
+  group_by: ['alertname', 'cluster', 'service']
+  group_wait: 10s
+  group_interval: 10s
+  repeat_interval: 1h
+  receiver: 'email-alert-admin'
+
+receivers:
+  - name: 'email-alert-admin'
+    email_configs:
+      - to: 'adminuser@l2eni.mg'
+        send_resolved: true

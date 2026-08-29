@@ -1,0 +1,29 @@
+groups:
+  - name: l2eni_alerts
+    rules:
+      - alert: ServiceDown
+        expr: probe_success == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Le service {{ $labels.instance }} est HORS LIGNE (Down)"
+          description: "Le probe HTTP/Blackbox a détecté que le service {{ $labels.instance }} ne répond plus."
+
+      - alert: HighCpuUsage
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 85
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Utilisation CPU élevée sur {{ $labels.instance }}"
+          description: "L'utilisation du CPU dépasse 85% depuis plus de 1 minute."
+
+      - alert: HighMemoryUsage
+        expr: (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes * 100 > 90
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Utilisation mémoire élevée (> 90%)"
+          description: "La consommation de mémoire RAM a dépassé le seuil de 90%."

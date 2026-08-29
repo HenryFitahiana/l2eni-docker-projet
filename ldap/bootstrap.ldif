@@ -1,0 +1,38 @@
+dn: ou=users,dc=l2eni,dc=mg
+objectClass: organizationalUnit
+ou: users
+
+dn: ou=groups,dc=l2eni,dc=mg
+objectClass: organizationalUnit
+ou: groups
+
+dn: cn=Etudiants,ou=groups,dc=l2eni,dc=mg
+objectClass: posixGroup
+cn: Etudiants
+gidNumber: 5000
+
+dn: uid=etudiant1,ou=users,dc=l2eni,dc=mg
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: shadowAccount
+cn: Etudiant Un
+sn: Etudiant
+uid: etudiant1
+uidNumber: 1001
+gidNumber: 5000
+homeDirectory: /home/etudiant1
+mail: etudiant1@l2eni.mg
+userPassword: password123
+
+dn: uid=adminuser,ou=users,dc=l2eni,dc=mg
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: shadowAccount
+cn: Admin User
+sn: Admin
+uid: adminuser
+uidNumber: 1002
+gidNumber: 5000
+homeDirectory: /home/adminuser
+mail: adminuser@l2eni.mg
+userPassword: password123

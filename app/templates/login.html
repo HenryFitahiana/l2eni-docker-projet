@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Connexion LDAP - L2ENI.mg{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-5">
+        <div class="card card-custom p-4">
+            <h3 class="card-title text-center mb-4 font-weight-bold">Authentification LDAP</h3>
+            <form method="POST" action="{{ url_for('login') }}">
+                <div class="mb-3">
+                    <label for="username" class="form-label">Identifiant LDAP (UID)</label>
+                    <input type="text" class="form-control" id="username" name="username" placeholder="ex: etudiant1" required>
+                    <div class="form-text">Comptes de test : <code>etudiant1</code> ou <code>adminuser</code></div>
+                </div>
+                <div class="mb-3">
+                    <label for="password" class="form-label">Mot de passe</label>
+                    <input type="password" class="form-control" id="password" name="password" placeholder="••••••••" required>
+                    <div class="form-text">Mot de passe de test : <code>password123</code></div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 mt-3">Se connecter</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

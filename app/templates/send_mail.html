@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Envoi de Mail - L2ENI.mg{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-3">
+    <div class="col-md-8">
+        <div class="card card-custom p-4">
+            <h3 class="card-title mb-4">📧 Envoyer un Email via SMTP</h3>
+            <form method="POST" action="{{ url_for('send_mail') }}">
+                <div class="mb-3">
+                    <label for="recipient" class="form-label">Destinataire</label>
+                    <input type="email" class="form-control" id="recipient" name="recipient" placeholder="ex: dest@l2eni.mg" required>
+                </div>
+                <div class="mb-3">
+                    <label for="subject" class="form-label">Sujet de l'email</label>
+                    <input type="text" class="form-control" id="subject" name="subject" placeholder="Sujet de votre message" required>
+                </div>
+                <div class="mb-3">
+                    <label for="body" class="form-label">Corps du message</label>
+                    <textarea class="form-control" id="body" name="body" rows="6" placeholder="Rédigez votre message ici..." required></textarea>
+                </div>
+                <div class="d-flex justify-content-between align-items-center">
+                    <button type="submit" class="btn btn-success px-4">Envoyer l'email</button>
+                    <a href="https://webmail.l2eni.mg" target="_blank" class="btn btn-outline-primary">Accéder au Webmail ↗</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
